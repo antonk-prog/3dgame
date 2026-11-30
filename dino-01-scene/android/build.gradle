@@ -1,0 +1,42 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'ru.dino.trail'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'ru.dino.trail.scene'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        manifestPlaceholders = [dinoLabel: 'Динозаврик 1 · Сцена']
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.jniLibs.srcDir layout.buildDirectory.dir('generated/gdxNatives')
+}
+
+configurations { natives }
+def abis = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86']
+dependencies {
+    implementation project(':core')
+    implementation "com.badlogicgames.gdx:gdx-backend-android:${gdxVersion}"
+    abis.each { abi -> natives "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-$abi" }
+}
+
+def nativeDir = layout.buildDirectory.dir('generated/gdxNatives')
+def unpackNatives = tasks.register('unpackGdxNatives', Sync) {
+    into nativeDir
+    abis.each { abi ->
+        from({ configurations.natives.files.findAll { it.name.endsWith("natives-${abi}.jar") }.collect { zipTree(it) } }) {
+            include '**/*.so'
+            eachFile { details -> details.path = "$abi/${details.name}" }
+        }
+    }
+    includeEmptyDirs = false
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+tasks.named('preBuild').configure { dependsOn unpackNatives }
